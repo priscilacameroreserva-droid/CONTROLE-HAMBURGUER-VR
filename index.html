@@ -24,15 +24,15 @@ button{border:0;border-radius:14px;padding:15px 18px;font-weight:800;font-size:1
 <header class="brand"><div class="mark">🎮</div><h1>CONTROLE HAMBÚRGUER VR</h1><p>Controle auxiliar para o jogo HAMBÚRGUER VR</p></header>
 <section class="card" id="pair">
 <h2>Conectar ao HAMBÚRGUER VR</h2>
-<label class="field" for="ip">Endereço IP mostrado no jogo</label><input id="ip" inputmode="decimal" autocomplete="off" placeholder="Ex.: 192.168.0.10">
-<label class="field" for="key">Chave de conexão</label><input id="key" autocomplete="off" placeholder="Digite a chave do jogo">
+<label class="field" for="ip">Código de 8 números mostrado no jogo</label><input id="ip" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" autocomplete="off" placeholder="Ex.: 48219367">
+<label class="field" for="key">Chave de segurança (8 números)</label><input id="key" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" autocomplete="off" placeholder="Ex.: 20548139">
 <button id="start">INICIAR CONTROLE VR</button>
 <button id="connect" class="secondary">CONECTAR</button>
 <div class="status"><span class="dot" id="dot"></span><span id="status">Aguardando os dados do jogo</span></div>
-<p class="small">Esta primeira versão prepara e testa os controles no Galaxy A30. O pareamento real por IP e chave será ligado ao canal seguro de comunicação do jogo na próxima etapa.</p>
+<p class="small">Digite o código e a chave que aparecem na tela de conexão do jogo. Os dois mudam a cada nova conexão.</p>
 </section>
 <section class="card" id="controls">
-<div class="controlsTop"><h2>Controle ativo</h2><span class="pill">MODO TESTE</span></div>
+<div class="controlsTop"><h2>Controle ativo</h2><span class="pill">CONTROLE CONECTADO</span></div>
 <div class="padrow">
 <div><div class="stick" id="stick"><div class="nub" id="nub"></div></div><p class="small" style="text-align:center">ANALÓGICO</p></div>
 <div class="actioncol"><button class="action" id="trigger">GATILHO<br>SEGURAR</button><button class="action" id="grab">PEGAR / SOLTAR</button></div>
@@ -42,20 +42,23 @@ button{border:0;border-radius:14px;padding:15px 18px;font-weight:800;font-size:1
 <button class="secondary" id="back">VOLTAR À CONEXÃO</button>
 </section>
 </main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);let started=false,trigger=false,grab=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0};
+const $=id=>document.getElementById(id);let started=false,trigger=false,grab=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0},peer=null,conn=null,connected=false,sensorOn=false;
 function status(t,ok=false){$('status').textContent=t;$('dot').className='dot'+(ok?' good':'')}
-$('start').addEventListener('click',()=>{$('pair').style.display='none';$('controls').style.display='block';started=true;status('Modo de teste iniciado');});
-$('connect').addEventListener('click',()=>{if(!$('ip').value.trim()||!$('key').value.trim()){status('Preencha o IP e a chave mostrados no jogo.');return;}status('Dados preenchidos. O canal de conexão segura ainda será configurado.');});
-$('motion').addEventListener('click',async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Permissão negada');}window.addEventListener('deviceorientation',e=>{orientation={alpha:e.alpha||0,beta:e.beta||0,gamma:e.gamma||0};update();});status('Sensor de movimento ativado',true);$('motion').textContent='SENSOR ATIVADO';}catch(e){status('Não foi possível ativar o sensor: '+e.message);}});
+async function activateSensors(){if(sensorOn)return;try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Permissão negada')}window.addEventListener('deviceorientation',e=>{orientation={alpha:e.alpha||0,beta:e.beta||0,gamma:e.gamma||0};send({type:'motion',...orientation});update()});sensorOn=true;$('motion').textContent='SENSOR ATIVADO';status('Sensor de movimento ativado',true)}catch(e){status('Sensor: '+e.message)}}
+$('start').addEventListener('click',async()=>{started=true;await activateSensors();status('Controle iniciado. Digite o código e a chave do jogo.',true)});
+function send(data){if(conn&&conn.open&&connected)conn.send(data)}
+$('connect').addEventListener('click',()=>{const code=$('ip').value.trim(),key=$('key').value.trim();if(!/^\\d{8}$/.test(code)||!/^\\d{8}$/.test(key)){status('O código e a chave precisam ter 8 números.');return}if(!window.Peer){status('Falha ao carregar conexão. Confira a internet.');return}if(peer){try{peer.destroy()}catch(e){}}connected=false;status('Conectando ao jogo...');peer=new Peer(undefined,{debug:0});peer.on('open',()=>{conn=peer.connect(code,{reliable:true});conn.on('open',()=>{conn.send({type:'auth',key});status('Verificando chave...')});conn.on('data',data=>{if(data&&data.type==='auth-ok'){connected=true;$('pair').style.display='none';$('controls').style.display='block';status('CONTROLE CONECTADO',true);$('dot').className='dot good';activateSensors()}else if(data&&data.type==='auth-error'){status('Chave incorreta. Confira os números.');conn.close()}});conn.on('close',()=>{connected=false;status('Conexão encerrada')});});peer.on('error',e=>status('Falha: '+(e.type||e.message||'não conectou')))});
+$('motion').addEventListener('click',activateSensors);
 function update(){$('readout').innerHTML='Movimento (graus): '+orientation.alpha.toFixed(1)+' / '+orientation.beta.toFixed(1)+' / '+orientation.gamma.toFixed(1)+'<br>Analógico: '+stick.x.toFixed(2)+' / '+stick.y.toFixed(2)+'<br>Gatilho: '+(trigger?'pressionado':'solto')+' · Ação: '+(grab?'segurando':'livre');}
 const pad=$('stick'),nub=$('nub');let active=false;
-function move(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;stick={x:Math.max(-1,Math.min(1,dx*scale/max)),y:Math.max(-1,Math.min(1,-dy*scale/max))};nub.style.left=(50+stick.x*34)+'%';nub.style.top=(50-stick.y*34)+'%';update();}
-pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);move(e)});pad.addEventListener('pointermove',e=>{if(active)move(e)});function release(){active=false;stick={x:0,y:0};nub.style.left='50%';nub.style.top='50%';update()}pad.addEventListener('pointerup',release);pad.addEventListener('pointercancel',release);
+function move(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;stick={x:Math.max(-1,Math.min(1,dx*scale/max)),y:Math.max(-1,Math.min(1,-dy*scale/max))};nub.style.left=(50+stick.x*34)+'%';nub.style.top=(50-stick.y*34)+'%';send({type:'stick',...stick});update();}
+pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);move(e)});pad.addEventListener('pointermove',e=>{if(active)move(e)});function release(){active=false;stick={x:0,y:0};nub.style.left='50%';nub.style.top='50%';send({type:'stick',x:0,y:0});update()}pad.addEventListener('pointerup',release);pad.addEventListener('pointercancel',release);
 function holdButton(el,fnOn,fnOff){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fnOn();el.classList.add('active');update()});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{fnOff();el.classList.remove('active');update()}));}
-holdButton($('trigger'),()=>trigger=true,()=>trigger=false);
-$('grab').addEventListener('click',()=>{grab=!grab;$('grab').textContent=grab?'SOLTAR':'PEGAR / SOLTAR';$('grab').classList.toggle('active',grab);update()});
-$('back').addEventListener('click',()=>{$('controls').style.display='none';$('pair').style.display='block';});
+holdButton($('trigger'),()=>{trigger=true;send({type:'trigger',down:true})},()=>{trigger=false;send({type:'trigger',down:false})});
+$('grab').addEventListener('click',()=>{grab=!grab;send({type:'grab',active:grab});$('grab').textContent=grab?'SOLTAR':'PEGAR / SOLTAR';$('grab').classList.toggle('active',grab);update()});
+$('back').addEventListener('click',()=>{connected=false;if(conn)conn.close();if(peer)peer.destroy();conn=null;peer=null;$('controls').style.display='none';$('pair').style.display='block';status('Desconectado. Informe o novo código e chave.')});
 update();
 </script>
 </body></html>

@@ -35,7 +35,7 @@ button{border:0;border-radius:14px;padding:15px 18px;font-weight:800;font-size:1
 <div class="controlsTop"><h2>Controle ativo</h2><span class="pill">CONTROLE CONECTADO</span></div>
 <div class="padrow">
 <div><div class="stick" id="stick"><div class="nub" id="nub"></div></div><p class="small" style="text-align:center">ANALÓGICO</p></div>
-<div class="actioncol"><button class="action" id="trigger">GATILHO<br>SEGURAR</button><button class="action" id="grab">PEGAR / SOLTAR</button></div>
+<div class="actioncol"><button class="action" id="trigger">GATILHO<br>PEGAR / SOLTAR</button><button class="action" id="jump">PULAR</button></div>
 </div>
 <button class="secondary" id="motion">ATIVAR SENSOR DE MOVIMENTO</button>
 <div class="readout" id="readout">Movimento: aguardando permissão do celular<br>Analógico: 0.00 / 0.00<br>Gatilho: solto</div>
@@ -44,20 +44,20 @@ button{border:0;border-radius:14px;padding:15px 18px;font-weight:800;font-size:1
 </main>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);let started=false,trigger=false,grab=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0},peer=null,conn=null,connected=false,sensorOn=false;
+const $=id=>document.getElementById(id);let started=false,trigger=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0},peer=null,conn=null,connected=false,sensorOn=false;
 function status(t,ok=false){$('status').textContent=t;$('dot').className='dot'+(ok?' good':'')}
 async function activateSensors(){if(sensorOn)return;try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Permissão negada')}window.addEventListener('deviceorientation',e=>{orientation={alpha:e.alpha||0,beta:e.beta||0,gamma:e.gamma||0};send({type:'motion',...orientation});update()});sensorOn=true;$('motion').textContent='SENSOR ATIVADO';status('Sensor de movimento ativado',true)}catch(e){status('Sensor: '+e.message)}}
 $('start').addEventListener('click',async()=>{started=true;await activateSensors();status('Controle iniciado. Digite o código e a chave do jogo.',true)});
 function send(data){if(conn&&conn.open&&connected)conn.send(data)}
 $('connect').addEventListener('click',()=>{const code=$('ip').value.trim(),key=$('key').value.trim();if(!/^\d{8}$/.test(code)||!/^\d{8}$/.test(key)){status('O código e a chave precisam ter 8 números.');return}if(!window.Peer){status('Falha ao carregar conexão. Confira a internet.');return}if(peer){try{peer.destroy()}catch(e){}}connected=false;status('Conectando ao jogo...');peer=new Peer(undefined,{debug:0});peer.on('open',()=>{conn=peer.connect(code,{reliable:true});conn.on('open',()=>{conn.send({type:'auth',key});status('Verificando chave...')});conn.on('data',data=>{if(data&&data.type==='auth-ok'){connected=true;$('pair').style.display='none';$('controls').style.display='block';status('CONTROLE CONECTADO',true);$('dot').className='dot good';activateSensors()}else if(data&&data.type==='auth-error'){status('Chave incorreta. Confira os números.');conn.close()}});conn.on('close',()=>{connected=false;status('Conexão encerrada')});});peer.on('error',e=>status('Falha: '+(e.type||e.message||'não conectou')))});
 $('motion').addEventListener('click',activateSensors);
-function update(){$('readout').innerHTML='Movimento (graus): '+orientation.alpha.toFixed(1)+' / '+orientation.beta.toFixed(1)+' / '+orientation.gamma.toFixed(1)+'<br>Analógico: '+stick.x.toFixed(2)+' / '+stick.y.toFixed(2)+'<br>Gatilho: '+(trigger?'pressionado':'solto')+' · Ação: '+(grab?'segurando':'livre');}
+function update(){$('readout').innerHTML='Movimento (graus): '+orientation.alpha.toFixed(1)+' / '+orientation.beta.toFixed(1)+' / '+orientation.gamma.toFixed(1)+'<br>Analógico: '+stick.x.toFixed(2)+' / '+stick.y.toFixed(2)+'<br>Gatilho: '+(trigger?'pressionado':'solto');}
 const pad=$('stick'),nub=$('nub');let active=false;
 function move(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;stick={x:Math.max(-1,Math.min(1,dx*scale/max)),y:Math.max(-1,Math.min(1,-dy*scale/max))};nub.style.left=(50+stick.x*34)+'%';nub.style.top=(50-stick.y*34)+'%';send({type:'stick',...stick});update();}
 pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);move(e)});pad.addEventListener('pointermove',e=>{if(active)move(e)});function release(){active=false;stick={x:0,y:0};nub.style.left='50%';nub.style.top='50%';send({type:'stick',x:0,y:0});update()}pad.addEventListener('pointerup',release);pad.addEventListener('pointercancel',release);
 function holdButton(el,fnOn,fnOff){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fnOn();el.classList.add('active');update()});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{fnOff();el.classList.remove('active');update()}));}
 holdButton($('trigger'),()=>{trigger=true;send({type:'trigger',down:true})},()=>{trigger=false;send({type:'trigger',down:false})});
-$('grab').addEventListener('click',()=>{grab=!grab;send({type:'grab',active:grab});$('grab').textContent=grab?'SOLTAR':'PEGAR / SOLTAR';$('grab').classList.toggle('active',grab);update()});
+$('jump').addEventListener('click',()=>{send({type:'jump'});$('jump').classList.add('active');setTimeout(()=>$('jump').classList.remove('active'),160)});
 $('back').addEventListener('click',()=>{connected=false;if(conn)conn.close();if(peer)peer.destroy();conn=null;peer=null;$('controls').style.display='none';$('pair').style.display='block';status('Desconectado. Informe o novo código e chave.')});
 update();
 </script>

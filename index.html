@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080d18">
+<title>CONTROLE HAMBÚRGUER VR</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111b2c;--cyan:#35d9ff;--muted:#9fb0c7;--green:#49e39a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#17334a 0,#080d18 55%);color:#f4f8ff;font:16px system-ui,Arial;min-height:100vh;touch-action:pan-y}
+main{max-width:560px;margin:auto;padding:22px 18px 34px}.brand{text-align:center;margin:8px 0 22px}.brand .mark{font-size:38px}.brand h1{font-size:24px;letter-spacing:1.5px;margin:6px 0}.brand p{color:var(--muted);margin:0;font-size:13px}
+.card{background:#111b2ceF;border:1px solid #294158;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 12px 34px #0005}
+h2{font-size:17px;margin:0 0 14px}.field{display:block;margin:12px 0 5px;color:var(--muted);font-size:13px}input{width:100%;padding:15px;border-radius:12px;border:1px solid #35516b;background:#091321;color:white;font-size:17px;outline:none}input:focus{border-color:var(--cyan)}
+button{border:0;border-radius:14px;padding:15px 18px;font-weight:800;font-size:15px;color:#06111b;background:linear-gradient(135deg,#5ce6ff,#28b9e9);width:100%;margin-top:12px;min-height:52px}button.secondary{background:#23364d;color:#eaf5ff;border:1px solid #3d5874}button:disabled{opacity:.45}
+.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin-top:12px}.dot{width:10px;height:10px;border-radius:50%;background:#718096}.dot.good{background:var(--green);box-shadow:0 0 12px var(--green)}
+#controls{display:none}.controlsTop{display:flex;justify-content:space-between;align-items:center;gap:10px}.pill{font-size:12px;padding:7px 10px;border-radius:20px;background:#1e3447;color:#bdefff}
+.padrow{display:flex;align-items:center;justify-content:space-around;gap:16px;margin:18px 0 8px}.stick{width:164px;height:164px;border-radius:50%;border:2px solid #3e718a;background:radial-gradient(circle,#1d4057,#0b1726 68%);position:relative;touch-action:none;box-shadow:inset 0 0 25px #0008}.nub{position:absolute;width:66px;height:66px;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(145deg,#8cf0ff,#168bb7);box-shadow:0 5px 20px #0008;border:2px solid #c4f7ff}
+.actioncol{display:flex;flex-direction:column;gap:12px;flex:1}.action{min-height:76px;border-radius:18px;background:linear-gradient(145deg,#243f58,#14283b);border:1px solid #47708b;color:#f5fbff;font-size:15px;touch-action:none}.action.active{background:linear-gradient(145deg,#1b9b79,#12634f);border-color:#62efc0}.small{font-size:12px;color:var(--muted);line-height:1.5}.readout{font-variant-numeric:tabular-nums;color:#bdefff;font-size:13px;margin-top:12px;line-height:1.7}
+@media(max-width:370px){.stick{width:140px;height:140px}.nub{width:58px;height:58px}.padrow{gap:10px}}
+</style>
+</head>
+<body>
+<main>
+<header class="brand"><div class="mark">🎮</div><h1>CONTROLE HAMBÚRGUER VR</h1><p>Controle auxiliar para o jogo HAMBÚRGUER VR</p></header>
+<section class="card" id="pair">
+<h2>Conectar ao HAMBÚRGUER VR</h2>
+<label class="field" for="ip">Endereço IP mostrado no jogo</label><input id="ip" inputmode="decimal" autocomplete="off" placeholder="Ex.: 192.168.0.10">
+<label class="field" for="key">Chave de conexão</label><input id="key" autocomplete="off" placeholder="Digite a chave do jogo">
+<button id="start">INICIAR CONTROLE VR</button>
+<button id="connect" class="secondary">CONECTAR</button>
+<div class="status"><span class="dot" id="dot"></span><span id="status">Aguardando os dados do jogo</span></div>
+<p class="small">Esta primeira versão prepara e testa os controles no Galaxy A30. O pareamento real por IP e chave será ligado ao canal seguro de comunicação do jogo na próxima etapa.</p>
+</section>
+<section class="card" id="controls">
+<div class="controlsTop"><h2>Controle ativo</h2><span class="pill">MODO TESTE</span></div>
+<div class="padrow">
+<div><div class="stick" id="stick"><div class="nub" id="nub"></div></div><p class="small" style="text-align:center">ANALÓGICO</p></div>
+<div class="actioncol"><button class="action" id="trigger">GATILHO<br>SEGURAR</button><button class="action" id="grab">PEGAR / SOLTAR</button></div>
+</div>
+<button class="secondary" id="motion">ATIVAR SENSOR DE MOVIMENTO</button>
+<div class="readout" id="readout">Movimento: aguardando permissão do celular<br>Analógico: 0.00 / 0.00<br>Gatilho: solto</div>
+<button class="secondary" id="back">VOLTAR À CONEXÃO</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let started=false,trigger=false,grab=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0};
+function status(t,ok=false){$('status').textContent=t;$('dot').className='dot'+(ok?' good':'')}
+$('start').addEventListener('click',()=>{$('pair').style.display='none';$('controls').style.display='block';started=true;status('Modo de teste iniciado');});
+$('connect').addEventListener('click',()=>{if(!$('ip').value.trim()||!$('key').value.trim()){status('Preencha o IP e a chave mostrados no jogo.');return;}status('Dados preenchidos. O canal de conexão segura ainda será configurado.');});
+$('motion').addEventListener('click',async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Permissão negada');}window.addEventListener('deviceorientation',e=>{orientation={alpha:e.alpha||0,beta:e.beta||0,gamma:e.gamma||0};update();});status('Sensor de movimento ativado',true);$('motion').textContent='SENSOR ATIVADO';}catch(e){status('Não foi possível ativar o sensor: '+e.message);}});
+function update(){$('readout').innerHTML='Movimento (graus): '+orientation.alpha.toFixed(1)+' / '+orientation.beta.toFixed(1)+' / '+orientation.gamma.toFixed(1)+'<br>Analógico: '+stick.x.toFixed(2)+' / '+stick.y.toFixed(2)+'<br>Gatilho: '+(trigger?'pressionado':'solto')+' · Ação: '+(grab?'segurando':'livre');}
+const pad=$('stick'),nub=$('nub');let active=false;
+function move(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),scale=len>max?max/len:1;stick={x:Math.max(-1,Math.min(1,dx*scale/max)),y:Math.max(-1,Math.min(1,-dy*scale/max))};nub.style.left=(50+stick.x*34)+'%';nub.style.top=(50-stick.y*34)+'%';update();}
+pad.addEventListener('pointerdown',e=>{active=true;pad.setPointerCapture(e.pointerId);move(e)});pad.addEventListener('pointermove',e=>{if(active)move(e)});function release(){active=false;stick={x:0,y:0};nub.style.left='50%';nub.style.top='50%';update()}pad.addEventListener('pointerup',release);pad.addEventListener('pointercancel',release);
+function holdButton(el,fnOn,fnOff){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fnOn();el.classList.add('active');update()});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{fnOff();el.classList.remove('active');update()}));}
+holdButton($('trigger'),()=>trigger=true,()=>trigger=false);
+$('grab').addEventListener('click',()=>{grab=!grab;$('grab').textContent=grab?'SOLTAR':'PEGAR / SOLTAR';$('grab').classList.toggle('active',grab);update()});
+$('back').addEventListener('click',()=>{$('controls').style.display='none';$('pair').style.display='block';});
+update();
+</script>
+</body></html>

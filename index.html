@@ -44,7 +44,8 @@ button{border:0;border-radius:14px;padding:15px 18px;font-weight:800;font-size:1
 </main>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-document.addEventListener('selectstart',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});document.addEventListener('dragstart',e=>e.preventDefault());\nconst $=id=>document.getElementById(id);let started=false,trigger=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0},peer=null,conn=null,connected=false,sensorOn=false;
+document.addEventListener('selectstart',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});document.addEventListener('dragstart',e=>e.preventDefault());
+const $=id=>document.getElementById(id);let started=false,trigger=false,orientation={alpha:0,beta:0,gamma:0},stick={x:0,y:0},peer=null,conn=null,connected=false,sensorOn=false;
 function status(t,ok=false){$('status').textContent=t;$('dot').className='dot'+(ok?' good':'')}
 async function activateSensors(){if(sensorOn)return;try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Permissão negada')}window.addEventListener('deviceorientation',e=>{orientation={alpha:e.alpha||0,beta:e.beta||0,gamma:e.gamma||0};send({type:'motion',...orientation});update()});sensorOn=true;$('motion').textContent='SENSOR ATIVADO';status('Sensor de movimento ativado',true)}catch(e){status('Sensor: '+e.message)}}
 $('start').addEventListener('click',async()=>{started=true;await activateSensors();status('Controle iniciado. Digite o código e a chave do jogo.',true)});
